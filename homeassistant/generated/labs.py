@@ -39,6 +39,13 @@ LABS_PREVIEW_FEATURES = {
             "report_issue_url": "https://github.com/home-assistant/core/issues/new?template=bug_report.yml&integration_link=https://www.home-assistant.io/integrations/kitchen_sink&integration_name=Kitchen%20Sink",
         },
     },
+    "matter": {
+        "optimize_performance": {
+            "feedback_url": "",
+            "learn_more_url": "",
+            "report_issue_url": "https://github.com/home-assistant/core/issues/new",
+        },
+    },
     "teslemetry": {
         "charge_on_solar": {
             "feedback_url": "https://community.home-assistant.io",

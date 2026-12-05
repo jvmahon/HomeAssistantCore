@@ -912,6 +912,12 @@
       "title": "Newer version of Matter Server needed"
     }
   },
+  "preview_features": {
+    "optimize_performance": {
+      "description": "Optimize network performance by inhibiting certain light and switch commands when the device is already in the desired state.",
+      "name": "Optimize network performance"
+    }
+  },
   "services": {
     "clear_lock_credential": {
       "description": "Removes a credential from a lock.",

@@ -7,6 +7,7 @@ from chip.clusters import Objects as clusters
 from chip.clusters.Objects import NullValue
 from matter_server.client.models import device_types
 
+from homeassistant.components.labs import async_is_preview_feature_enabled
 from homeassistant.components.light import (
     DEFAULT_MAX_KELVIN,
     DEFAULT_MIN_KELVIN,
@@ -22,7 +23,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import color as color_util
 
-from .const import LOGGER, MATTER_MAX_MIREDS
+from .const import DOMAIN, LOGGER, MATTER_MAX_MIREDS
 from .entity import MatterEntity, MatterEntityDescription
 from .helpers import MatterConfigEntry
 from .models import MatterDiscoverySchema
@@ -179,6 +180,12 @@ class MatterLight(MatterEntity, LightEntity):
 
         level = round(renormalize(brightness, (0, 255), _level_range(level_control)))
 
+        if async_is_preview_feature_enabled(
+            self.hass, DOMAIN, "optimize_performance"
+        ) and (level == level_control.currentLevel):
+            # if preview feature is enabled, then if the device is already at the requested brightness, don't send a MoveToLevelWithOnOff command
+            return
+
         await self.send_device_command(
             clusters.LevelControl.Commands.MoveToLevelWithOnOff(
                 level=level,
@@ -330,18 +337,30 @@ class MatterLight(MatterEntity, LightEntity):
             await self._set_brightness(brightness, transition)
             return
 
-        if not self._attr_is_on:
-            await self.send_device_command(
-                clusters.OnOff.Commands.On(),
-            )
+        if (
+            async_is_preview_feature_enabled(self.hass, DOMAIN, "optimize_performance")
+            and self._attr_is_on
+        ):
+            # if preview feature is enabled, then if the device is already on, don't send an On command
+            return
+
+        await self.send_device_command(
+            clusters.OnOff.Commands.On(),
+        )
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn light off."""
-        if self._attr_is_on:
-            await self.send_device_command(
-                clusters.OnOff.Commands.Off(),
-            )
+        if (
+            async_is_preview_feature_enabled(self.hass, DOMAIN, "optimize_performance")
+            and not self._attr_is_on
+        ):
+            # if preview feature is enabled, then if the device is already off, don't send an Off command
+            return
+
+        await self.send_device_command(
+            clusters.OnOff.Commands.Off(),
+        )
 
     @callback
     @override
