@@ -34,6 +34,8 @@ ZIMI_VENDOR_ID = 5410
 # lists the proximity and off color attributes, but doesn't use them.
 ZIMI_SWITCH_PRODUCT_IDS = (0x1041, 0x1042, 0x1044, 0x1046, 0x1143)
 
+PREVIEW_FEATURE_ENHANCE_CHILD_DEVICES = "preview_enhance_child_devices"
+
 
 class MatterService(StrEnum):
     """Store keys for Matter services."""

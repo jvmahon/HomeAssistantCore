@@ -1359,6 +1359,12 @@
       "title": "Newer version of Matter Server needed"
     }
   },
+  "preview_features": {
+    "preview_enhance_child_devices": {
+      "description": "Expanded the use of Matter child devices in the Matter integration. Child devices can now be created for more device types and combinations of types, and more attributes of child devices are exposed to Home Assistant.",
+      "name": "Expanded Matter Child Device Creation"
+    }
+  },
   "services": {
     "clear_lock_credential": {
       "description": "Removes a credential from a lock.",
