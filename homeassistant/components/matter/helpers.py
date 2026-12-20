@@ -5,15 +5,26 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from chip.clusters import Objects as clusters
-from matter_server.client.models.device_types import OnOffPlugInUnit
+from matter_server.client.models.device_types import (
+    DimmableLight,
+    ExtendedColorLight,
+    Fan,
+    OnOffPlugInUnit,
+)
 from matter_server.common.custom_clusters import EveCluster
 
+from homeassistant.components.labs import async_is_preview_feature_enabled
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, async_get_hass, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 
-from .const import DOMAIN, ID_TYPE_DEVICE_ID
+from .const import (
+    DOMAIN,
+    ID_TYPE_DEVICE_ID,
+    LOGGER,
+    PREVIEW_FEATURE_ENHANCE_CHILD_DEVICES,
+)
 from .semantic_tags import ChildDeviceName, resolve_group_names
 
 if TYPE_CHECKING:
@@ -30,6 +41,12 @@ if TYPE_CHECKING:
 # Output device types whose named sibling endpoints split into child devices.
 # Limited to the types we have multi-endpoint fixtures for.
 CHILD_DEVICE_TYPES: set[type[DeviceType]] = {
+    OnOffPlugInUnit,
+}
+PREVIEW_CHILD_DEVICE_TYPES: set[type[DeviceType]] = {
+    DimmableLight,
+    ExtendedColorLight,
+    Fan,
     OnOffPlugInUnit,
 }
 
@@ -216,16 +233,31 @@ def get_child_device_names(node: MatterNode) -> dict[int, ChildDeviceName]:
     and those names don't collide with the names of another group of the node.
     An endpoint that isn't in the result doesn't split.
     """
+    hass: HomeAssistant = async_get_hass()
+    if async_is_preview_feature_enabled(
+        hass, DOMAIN, PREVIEW_FEATURE_ENHANCE_CHILD_DEVICES
+    ):
+        LOGGER.debug("Matter child device preview feature is enabled")
+        child_device_forming_types = PREVIEW_CHILD_DEVICE_TYPES
+    else:
+        LOGGER.debug("Matter child device preview feature is disabled")
+        child_device_forming_types = CHILD_DEVICE_TYPES
+
+    LOGGER.debug(
+        "Matter child device forming types: %s",
+        ", ".join(t.__name__ for t in child_device_forming_types),
+    )
+
     groups: list[list[MatterEndpoint]] = []
     for endpoint in node.endpoints.values():
         if not _endpoint_maps_to_node_device(endpoint):
             continue
-        if not (splittable_types := CHILD_DEVICE_TYPES & endpoint.device_types):
+        if not (child_device_forming_types & endpoint.device_types):
             continue
         linked = [
             group
             for group in groups
-            if any(splittable_types & other.device_types for other in group)
+            if any(other.device_types & child_device_forming_types for other in group)
         ]
         groups = [group for group in groups if group not in linked]
         groups.append([endpoint, *(other for group in linked for other in group)])
@@ -256,9 +288,17 @@ def endpoint_requires_child_device(endpoint: MatterEndpoint) -> bool:
     device, apart from those of a vendor cluster covering the node, see
     `get_entity_child_device_owner`.
     """
+    hass: HomeAssistant = async_get_hass()
+    if async_is_preview_feature_enabled(
+        hass, DOMAIN, PREVIEW_FEATURE_ENHANCE_CHILD_DEVICES
+    ):
+        child_device_forming_types = PREVIEW_CHILD_DEVICE_TYPES
+    else:
+        child_device_forming_types = CHILD_DEVICE_TYPES
+
     # Skip naming the whole node for endpoints that can never split.
     if not _endpoint_maps_to_node_device(endpoint) or not (
-        CHILD_DEVICE_TYPES & endpoint.device_types
+        child_device_forming_types & endpoint.device_types
     ):
         return False
     return endpoint.endpoint_id in get_child_device_names(endpoint.node)
